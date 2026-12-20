@@ -275,7 +275,7 @@ export function BulkBatchWorkspace({
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full mb-1.5">
               <FolderArchive className="w-3.5 h-3.5" />
-              PRO BULK ZIP BATCH ENGINE
+              LOCAL BULK ZIP BATCH ENGINE
             </div>
             <h2 className="text-lg font-bold text-[#0F172A]">
               Bulk Multi-File Permanent Redaction

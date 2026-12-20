@@ -6,7 +6,6 @@ import {
   AlertCircle,
   Bookmark,
   CheckCircle2,
-  Crown,
   Download,
   Eye,
   EyeOff,
@@ -46,21 +45,15 @@ import { generateAuditCertificatePdf } from "@/lib/audit";
 import { formatBytes, sha256Hex } from "@/lib/crypto";
 import { createSampleConfidentialPdf } from "@/lib/sample-pdf";
 import {
-  DEFAULT_FREE_LICENSE,
-  FREE_MAX_PAGES,
   loadSavedPresets,
-  loadStoredLicense,
   savePresets,
-  saveStoredLicense,
   type KeywordPreset,
-  type LicenseState,
 } from "@/lib/license";
 import { SEO_LANDING_PAGES } from "@/lib/seo-pages";
 import type { AuditSummary, RedactionBox, RenderedPage } from "@/lib/types";
 import { DocumentCanvas } from "./DocumentCanvas";
 import { TextEmailWorkspace } from "./TextEmailWorkspace";
 import { BulkBatchWorkspace } from "./BulkBatchWorkspace";
-import { UpgradeModal } from "./UpgradeModal";
 
 type WorkspaceMode = "empty" | "pdf" | "image" | "text" | "batch";
 
@@ -75,7 +68,7 @@ export interface RedactorWorkspaceProps {
 
 export function RedactorWorkspace({
   initialCategories,
-  badgeText = "GDPR & HIPAA Safe by Design — Zero Cloud Uploads",
+  badgeText = "100% Free & Local-First — Zero Cloud Uploads",
   headline = "Permanently redact PDFs, images, and emails—without uploading a single byte.",
   subheadline = "Auto-detect emails, SSNs, IBANs, and card numbers in seconds. We burn blackouts into pixels, strip hidden text layers & metadata, and generate a SHA-256 Audit Certificate locally.",
   suggestedKeywords,
@@ -85,16 +78,9 @@ export function RedactorWorkspace({
   const [fileName, setFileName] = useState("");
   const [originalBytes, setOriginalBytes] = useState<Uint8Array | null>(null);
 
-  // License & Presets state
-  const [license, setLicense] = useState<LicenseState>(DEFAULT_FREE_LICENSE);
-  const [upgradeOpen, setUpgradeOpen] = useState(false);
-  const [upgradeReason, setUpgradeReason] = useState<string | undefined>(
-    undefined
-  );
+  // Saved keyword presets (localStorage)
   const [savedPresets, setSavedPresets] = useState<KeywordPreset[]>([]);
-
   useEffect(() => {
-    setLicense(loadStoredLicense());
     setSavedPresets(loadSavedPresets());
   }, []);
 
@@ -146,13 +132,6 @@ export function RedactorWorkspace({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const requirePro = (reason: string): boolean => {
-    if (license.isPro) return true;
-    setUpgradeReason(reason);
-    setUpgradeOpen(true);
-    return false;
-  };
-
   // Re-run automatic PII detection on PDF whenever toggles or keywords change
   useEffect(() => {
     if (mode !== "pdf" || pdfPages.length === 0) return;
@@ -173,9 +152,6 @@ export function RedactorWorkspace({
     () => allBoxes.filter((b) => b.enabled).length,
     [allBoxes]
   );
-
-  const exceedsFreePageLimit =
-    !license.isPro && mode === "pdf" && pdfPages.length > FREE_MAX_PAGES;
 
   const resetWorkspace = () => {
     setMode("empty");
@@ -328,13 +304,6 @@ export function RedactorWorkspace({
   };
 
   const handleSaveCurrentPreset = () => {
-    if (
-      !requirePro(
-        "Saving reusable Custom Keyword Presets is a Pro feature. Activate a key (or use REDACT-DEMO-PRO) to unlock."
-      )
-    ) {
-      return;
-    }
     if (customKeywords.length === 0) return;
     const name = window.prompt(
       "Name this keyword preset (e.g., GDPR DSAR Pack):",
@@ -380,13 +349,6 @@ export function RedactorWorkspace({
   };
 
   const handleRunOcr = async () => {
-    if (
-      !requirePro(
-        "In-browser Local OCR for scanned PDFs and images is a Pro feature. Try demo key REDACT-DEMO-PRO to test it now."
-      )
-    ) {
-      return;
-    }
     setErrorMsg(null);
     setOcrProgress(1);
     try {
@@ -448,12 +410,6 @@ export function RedactorWorkspace({
 
   const handlePermanentRedact = async () => {
     if (!originalBytes) return;
-    if (exceedsFreePageLimit) {
-      requirePro(
-        `Your PDF has ${pdfPages.length} pages. Free tier supports up to ${FREE_MAX_PAGES} pages per PDF—upgrade to Pro (or use REDACT-DEMO-PRO) for unlimited pages.`
-      );
-      return;
-    }
 
     setErrorMsg(null);
     setIsExporting(true);
@@ -562,13 +518,6 @@ export function RedactorWorkspace({
 
   const handleDownloadAuditPdf = async () => {
     if (!redactedOutput) return;
-    if (
-      !requirePro(
-        "Downloadable SHA-256 Redaction Audit Certificates are a Pro feature. Activate a key (or use REDACT-DEMO-PRO) to download."
-      )
-    ) {
-      return;
-    }
     const pdfBytes = await generateAuditCertificatePdf(redactedOutput.audit);
     triggerDownload(
       pdfBytes,
@@ -577,20 +526,8 @@ export function RedactorWorkspace({
     );
   };
 
-  const handleDeactivateLicense = () => {
-    saveStoredLicense(DEFAULT_FREE_LICENSE);
-    setLicense(DEFAULT_FREE_LICENSE);
-  };
-
   return (
     <div className="min-h-screen flex flex-col">
-      <UpgradeModal
-        open={upgradeOpen}
-        reason={upgradeReason}
-        onClose={() => setUpgradeOpen(false)}
-        onActivated={(next) => setLicense(next)}
-      />
-
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
@@ -603,7 +540,7 @@ export function RedactorWorkspace({
                 RedactZero
               </span>
               <span className="hidden sm:inline-block ml-2 text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
-                LOCAL-FIRST
+                FREE • LOCAL-FIRST
               </span>
             </div>
           </Link>
@@ -611,35 +548,11 @@ export function RedactorWorkspace({
           <div className="flex items-center gap-2.5">
             <div
               title="All PDF rendering, PII scanning, OCR, and pixel burn-in happen strictly in your browser memory."
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-medium"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono font-medium"
             >
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               0 KB Uploaded • Local Only
             </div>
-
-            {license.isPro ? (
-              <button
-                type="button"
-                onClick={handleDeactivateLicense}
-                title="Click to switch back to Free tier"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0F172A] text-emerald-400 text-xs font-mono font-semibold cursor-pointer hover:bg-slate-800"
-              >
-                <Crown className="w-3.5 h-3.5" />
-                {license.planName}
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setUpgradeReason(undefined);
-                  setUpgradeOpen(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] text-white text-xs font-semibold hover:bg-slate-800 cursor-pointer"
-              >
-                <Crown className="w-3.5 h-3.5 text-amber-400" />
-                Upgrade Pro
-              </button>
-            )}
 
             {mode !== "empty" && (
               <button
@@ -699,13 +612,7 @@ export function RedactorWorkspace({
                 setIsDragging(false);
                 const files = e.dataTransfer.files;
                 if (files && files.length > 1) {
-                  if (
-                    requirePro(
-                      "Bulk multi-file ZIP batch redaction is a Pro feature. Use demo key REDACT-DEMO-PRO to unlock."
-                    )
-                  ) {
-                    setMode("batch");
-                  }
+                  setMode("batch");
                   return;
                 }
                 const f = files?.[0];
@@ -745,8 +652,7 @@ export function RedactorWorkspace({
                       Drop a PDF, image, or email (.eml) here
                     </p>
                     <p className="text-sm text-slate-500 mt-1">
-                      Files stay strictly on your device • Free up to{" "}
-                      {FREE_MAX_PAGES} pages (no watermark)
+                      100% Free • Unlimited Pages • No Signup • No Watermarks
                     </p>
                   </div>
 
@@ -784,24 +690,11 @@ export function RedactorWorkspace({
 
                     <button
                       type="button"
-                      onClick={() => {
-                        if (
-                          requirePro(
-                            "Bulk multi-file ZIP batch redaction is a Pro feature. Enter demo key REDACT-DEMO-PRO to unlock."
-                          )
-                        ) {
-                          setMode("batch");
-                        }
-                      }}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50/70 text-slate-900 text-sm font-semibold hover:bg-amber-100/70 cursor-pointer"
+                      onClick={() => setMode("batch")}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-sm font-semibold hover:bg-slate-50 cursor-pointer"
                     >
-                      <FolderArchive className="w-4 h-4 text-amber-700" />
+                      <FolderArchive className="w-4 h-4 text-slate-600" />
                       Bulk ZIP Batch
-                      {!license.isPro && (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-amber-300">
-                          PRO
-                        </span>
-                      )}
                     </button>
                   </div>
                 </div>
@@ -998,12 +891,7 @@ export function RedactorWorkspace({
                       <ScanText className="w-3.5 h-3.5" />
                       {ocrProgress !== null
                         ? `Running Local OCR (${ocrProgress}%)...`
-                        : "Run Local OCR"}
-                      {!license.isPro && (
-                        <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-amber-300">
-                          PRO
-                        </span>
-                      )}
+                        : "Run Local OCR (Scanned Docs)"}
                     </button>
                     <p className="text-[11px] text-slate-500 leading-snug">
                       Uses in-browser WebAssembly OCR to find PII inside images
@@ -1025,14 +913,6 @@ export function RedactorWorkspace({
                     </span>
                   </div>
 
-                  {exceedsFreePageLimit && (
-                    <div className="p-2.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 text-[11px]">
-                      This PDF has <strong>{pdfPages.length} pages</strong>{" "}
-                      (Free tier limit: {FREE_MAX_PAGES} pages). Upgrade to Pro
-                      to export unlimited pages.
-                    </div>
-                  )}
-
                   <button
                     type="button"
                     onClick={handlePermanentRedact}
@@ -1042,9 +922,7 @@ export function RedactorWorkspace({
                     <Download className="w-4 h-4" />
                     {isExporting
                       ? "Burning Permanent Pixels..."
-                      : exceedsFreePageLimit
-                        ? "Unlock Unlimited Export (Pro)"
-                        : "Permanently Redact & Download"}
+                      : "Permanently Redact & Download"}
                   </button>
 
                   {isExporting && (
@@ -1104,12 +982,7 @@ export function RedactorWorkspace({
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 text-xs font-semibold hover:bg-emerald-100 cursor-pointer"
                       >
                         <FileCheck2 className="w-3.5 h-3.5" />
-                        Audit Certificate (PDF)
-                        {!license.isPro && (
-                          <span className="text-[10px] font-mono px-1 py-0.5 rounded bg-slate-900 text-amber-300">
-                            PRO
-                          </span>
-                        )}
+                        Download Audit Certificate (PDF)
                       </button>
                     </div>
                   </div>
@@ -1269,17 +1142,20 @@ export function RedactorWorkspace({
             <div className="flex items-center gap-2">
               <Shield className="w-4 h-4 text-[#0F172A]" />
               <span className="font-semibold text-slate-700">RedactZero</span>
-              <span>— 100% Browser-Based Local-First Redaction</span>
+              <span>— 100% Free, Browser-Based Local-First Redaction</span>
             </div>
             <div className="flex flex-wrap items-center gap-4">
-              <Link href="/pricing" className="hover:text-[#0F172A] hover:underline">
-                Pricing
-              </Link>
-              <Link href="/privacy" className="hover:text-[#0F172A] hover:underline">
+              <Link
+                href="/privacy"
+                className="hover:text-[#0F172A] hover:underline"
+              >
                 Privacy Policy
               </Link>
-              <Link href="/terms" className="hover:text-[#0F172A] hover:underline">
-                Terms &amp; Refunds
+              <Link
+                href="/terms"
+                className="hover:text-[#0F172A] hover:underline"
+              >
+                Terms of Use
               </Link>
               <span className="font-mono text-slate-400 hidden sm:inline">
                 0 KB uploaded
